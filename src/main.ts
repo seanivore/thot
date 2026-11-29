@@ -8,13 +8,13 @@ import { shareDocument } from './file-system'
 // Welcome content for first-time users
 const welcomeContent = `# Thot
 
-Add your current **thots** in markdown. The *syntax highlighting* feels like your favorite IDE. 
+Add your current **thoughts** in markdown. The *syntax highlighting* feels like your favorite IDE. 
 
 ## Feature Overview
 
 - Instant syntax highlighting
 - Auto-save to browser storage
-- Works offline as a PWA
+- Open and save real \`.md\` files
 
 ### Workflow Friendly
 
@@ -24,11 +24,11 @@ Add your current **thots** in markdown. The *syntax highlighting* feels like you
     + The contents are persistent
       - Leave the app open on your desktop 24/7
       - Restart the computer
-      - Close and relaunch the app
+      - Close the tab and come back
 
 > "The best ideas come when you least expect them."
 
-### What Are Your Thots? 
+### Formatting at a Glance
 
 **Bold text** and *italic text* and \`inline code\`
 
@@ -58,7 +58,7 @@ console.log(greeting);
 
 ---
 
-*What are your thots?*
+*What's on your mind?*
 `
 
 function init() {
@@ -156,7 +156,7 @@ function init() {
   // Focus the editor
   view.focus()
 
-  // PWA Share Button Logic
+  // Share Button Logic (Web Share API)
   const shareBtn = document.getElementById('btn-share')
   if (shareBtn && 'share' in navigator) {
     shareBtn.classList.remove('hidden')

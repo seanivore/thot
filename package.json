@@ -1,6 +1,6 @@
 {
-  "name": "thot",
-  "version": "4.1.0",
+  "name": "thot-app",
+  "version": "6.0.0",
   "description": "A markdown scratchpad with IDE-like syntax highlighting",
   "type": "module",
   "scripts": {
@@ -10,7 +10,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/seanivore/thot.git"
+    "url": "git+https://github.com/seanivore/thot-app.git"
   },
   "author": "Sean Horvath",
   "license": "MIT",
@@ -32,7 +32,6 @@
   },
   "devDependencies": {
     "typescript": "^5.9.3",
-    "vite": "^7.3.1",
-    "vite-plugin-pwa": "^1.2.0"
+    "vite": "^7.3.1"
   }
 }

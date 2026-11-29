@@ -1,65 +1,25 @@
 import { defineConfig } from 'vite'
-import { VitePWA } from 'vite-plugin-pwa'
+
+// Thot is deliberately NOT a PWA: browser-first until real native shells ship.
+// public/sw.js is a self-destroying service worker that unregisters any SW
+// installed by the pre-v6 deployments — do not remove it until well after the
+// production domain has served it (it is what frees previously-installed copies).
+//
+// THOT_DEMO=1 builds the portfolio demo. Only the Vercel project `thot` sets it.
+// The demo is served under /markdown-editor/prototype/, written to the matching
+// folder inside dist/ so the project serves that path as plain files, and titled
+// "Markdown Editor". Unset, the build is unchanged: root base, dist/, title "Thot".
+const DEMO_BASE = '/markdown-editor/prototype/'
+const demo = process.env.THOT_DEMO === '1'
 
 export default defineConfig({
+  base: demo ? DEMO_BASE : '/',
+  build: { outDir: demo ? `dist${DEMO_BASE}` : 'dist' },
   plugins: [
-    VitePWA({
-      registerType: 'autoUpdate',
-      includeAssets: ['icons/*.png'],
-      manifest: {
-        name: 'Thot',
-        short_name: 'Thot',
-        description: 'A markdown scratchpad with IDE-like syntax highlighting',
-        theme_color: '#1a1a1a',
-        background_color: '#1a1a1a',
-        display: 'standalone',
-        orientation: 'any',
-        start_url: '/',
-        scope: '/',
-        categories: ['productivity', 'utilities'],
-        icons: [
-          {
-            src: '/icons/64.png',
-            sizes: '64x64',
-            type: 'image/png'
-          },
-          {
-            src: '/icons/192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: '/icons/512.png',
-            sizes: '512x512',
-            type: 'image/png'
-          },
-          {
-            src: '/icons/512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable'
-          }
-        ]
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,woff2,ttf,png}'],
-        runtimeCaching: [
-          {
-            urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'google-fonts-cache',
-              expiration: {
-                maxEntries: 10,
-                maxAgeSeconds: 60 * 60 * 24 * 365 // 1 year
-              },
-              cacheableResponse: {
-                statuses: [0, 200]
-              }
-            }
-          }
-        ]
-      }
-    })
-  ]
+    {
+      name: 'demo-title',
+      transformIndexHtml: (html) =>
+        demo ? html.replace('<title>Thot</title>', '<title>Markdown Editor</title>') : html,
+    },
+  ],
 })
