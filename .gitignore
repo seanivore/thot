@@ -1,54 +1,92 @@
+# Large Images
+*.png
+*.mov
+*.mp4
+*.jpg
+*.jpeg
+*.webm
+*.gif
+# App icons are small and must ship: index.html links /icons/16.png, 32.png, and 192.png
+!public/icons/*.png
+
+# CDN Images 
+/assets/images/**
+/assets/images/
+/assets/.media/**
+/assets/.media/
+
 # Environment variables
 .env
 .env.local
-.env.*.local
+.env.reference
 
-# Dependencies
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-*.log
+# Virtual environment
+venv/
 
-# Build output
-dist/
-dist-ssr/
-*.local
-
-# Vite
-.vite/
-
-# TypeScript
-*.tsbuildinfo
-
-# OS files
-.DS_Store
-.DS_Store?
-Thumbs.db
-
-# IDE/Editor files
-.idea/
-*.swp
-*.swo
-*.sublime-*
+# Python build artifacts
+*.egg-info/
+__pycache__/
+*.pyc
 
 # Aider files
 .aider.chat.history.md
 .aider.tags.cache.v3
 
-# Logistical Files
-.archive/
+# Dependencies
+node_modules/
+npm-debug.log*
+*.log
+*.lock
 
-# Development Example Images (keep in docs/images)
-**/IMG*
+# OS files
+.DS_Store
+.DS_Store?
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IDE/Editor files
+*.swp
+*.swo
+.vscode/
+
+# Rust specific
+target/
+**/*.rs.bk
+.cargo/
+rusty-tags.vi
+
+# Logistical Files 
+.archive/
+.ideas/
+.resources/
+.cheatsheet.txt
+.cheatsheet.md
 
 # Design Spec Images 
 .agent/apple-ui-design/**.jpeg
 .agent/apple-ui-design/**.jpg
-**.jpg
-**.jpeg
-**.png
 # Personal, per-machine Claude Code permissions. Accumulates absolute local
 # paths, client filenames, and search patterns from real work — never commit it.
 .claude/settings.local.json
+
+# Agentic tooling — the protocol is global at ~/.agents/ and loads via
+# ~/.claude/CLAUDE.md. Nothing project-side needs to be in version control.
+# Per-project config that shared commands read is deliberately NOT ignored:
+#   .agents/entry.json    (the `entry` command)
+#   .agents/GATE_NOTES.md (the `gate` command)
+.claude/
+.cursor/
+.agents/AGENTS.md
+.windsurf/
+.windsurfrules
+.clinerules
+.devin/
+CLAUDE.md
+CLAUDE.local.md
+
+# Build output
+dist/
+.vercel
+.env*

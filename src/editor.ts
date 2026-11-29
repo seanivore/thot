@@ -177,9 +177,11 @@ export function createEditor(config: EditorConfig): EditorView {
       styleTags({
         // ═══ MARKER OVERRIDES (depth=0, same depth as base → extension wins) ═══
 
-        // Mid-doc DocumentMeta mis-tagging: route to processingInstruction
-        // so it doesn't collide with frontmatter color or bold marker styling.
-        // Proper line-1 anchor lives in v5 scope rebuild.
+        // DocumentMeta: inert, kept on purpose. Verified in v4.0.0: @lezer/markdown
+        // never emits DocumentMeta for markdown content; the tag only fires for an
+        // HTML/XML DoctypeDecl. The orange "---" line this was meant to fix is a
+        // SetextHeading2 (CommonMark promotes the paragraph above a "---" to H2).
+        // Left in so the intent stays visible; the real fix is the scope rebuild.
         DocumentMeta: tags.processingInstruction,
 
         // Heading # markers → same color as heading text
