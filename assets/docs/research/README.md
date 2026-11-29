@@ -7,7 +7,7 @@ Phase structure follows `~/.agents/references/RESEARCH_PROTOCOL.md`: `1_DEEP` �
 ## Layout
 
 - **`1_DEEP/`** — active deep research, one subdirectory per topic.
-  - `highlighter-architecture/`, `auth-and-sync/`, `native-wrapper/` — substantive Phase-1 work with locked recommendations. (Note: the auth recommendation is under review — see `assets/docs/FORKS_FOR_SEAN.md`.)
+  - `highlighter-architecture/`, `auth-and-sync/`, `native-wrapper/` — substantive Phase-1 work with locked recommendations. (Note: the auth recommendation is under review.)
   - `ide-feature-parity/` — the v6 wave-1 deep-research bucket: markdown editing in VS Code-family IDEs (primary) and dedicated markdown editors (breadth).
   - `feature-research/` — `FORMATTING_UX.md` and `COLUMNS_LAYOUT.md` (scaffolds awaiting Sean's narrative fill-in); `ICONS.md` (icon-consolidation housekeeping).
   - `ai-features/`, `collab-for-markdown/`, `sync-and-cross-device/` — seed `1_REVIEW.md` buckets; deliberately deferred to wave-2/3 planning.

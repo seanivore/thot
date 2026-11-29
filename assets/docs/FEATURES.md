@@ -25,7 +25,7 @@
   - [ ] **'Outline mode'** (traditional outlines: I./A./1./(a) with hanging alignment — effortless)
   - [ ] **macOS shell** (Capacitor+Swift plan locked): robust notes-app UX, organizing/drill-down, native spellcheck/autocorrect swap
   - [ ] **AI naming/organizing** (Dia-style auto-titling, doc templates, auto-archiving/versioning)
-  - [ ] **Agent SDK "Connect your Claude account"** (rooted-joy pattern; persistent host; re-verify policy at build)
+  - [ ] **Agent SDK "Connect your Claude account"** (persistent host; re-verify policy at build)
   - [ ] **Declarative customization via AI** ("make headings blue" → validated config diff; `@config` handle)
   - [ ] **Preferences UI** (scope colors w/ live example window, autocorrect rules list, context-menu additions)
   - [ ] **Custom highlight delimiters** (`•this•`, `-this-`, `+this+` as user scopes)

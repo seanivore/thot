@@ -247,7 +247,7 @@ Verbatim lineage (`thot:…v5_0_0_IMPLEMENT.md:2477-2487`): *"Config files (`Pre
 
 ### Auth & Passkeys — [spec-only, wave 3; constraint LOCKED, provider under review]
 
-The non-negotiable, verbatim: **"BUT THE MOST IMPORTANT IS PASSKEY"** — *"Passkey-first is non-negotiable per Sean's product values; password+social are fallback only."* The bar (from his long passkey narrative, `thot:docs/archive/v4_0/processed/thots.md:45`): tap "Sign in with passkey," touch a biometric, you're in — no email typed; set-up-after-signup done frictionlessly; one passkey works across the user's devices; the phone-as-key QR/proximity flow works on a plain web app with no native helper (his Stripe experience is the reference); reference shots `thot:docs/archive/images/passkey-facebook-{1,2}.png`. Account-less local mode remains first-class forever. Provider: old research locked Clerk; Sean's standard stack + his v6 kickoff lean Supabase — **held as an open fork in `assets/docs/FORKS_FOR_SEAN.md`**, decided before any auth code.
+The non-negotiable, verbatim: **"BUT THE MOST IMPORTANT IS PASSKEY"** — *"Passkey-first is non-negotiable per Sean's product values; password+social are fallback only."* The bar (from his long passkey narrative, `thot:docs/archive/v4_0/processed/thots.md:45`): tap "Sign in with passkey," touch a biometric, you're in — no email typed; set-up-after-signup done frictionlessly; one passkey works across the user's devices; the phone-as-key QR/proximity flow works on a plain web app with no native helper (his Stripe experience is the reference); reference shots `thot:docs/archive/images/passkey-facebook-{1,2}.png`. Account-less local mode remains first-class forever. Provider: old research locked Clerk; Sean's standard stack + his v6 kickoff lean Supabase — **held as an open decision**, decided before any auth code.
 
 ### Mobile & Touch (shipped, with known gaps)
 
@@ -328,7 +328,7 @@ Single-page static app: `index.html` mounts one CodeMirror 6 `EditorView`; every
   3. **The highlighting rebuild direction (LOCKED)** — replace the six-layer system with ONE ViewPlugin walking the syntax tree once, driven by the flat declarative scope table (`src/scopes.ts` — currently dead code, actually the spec: ~66 scopes, 7 groups, priority bands, `userCustomizable` flags), where tree-nesting depth resolves priority instead of CSS-cascade order; plus a separate regex/prose-mode highlighter (B2 tier: regex + curated lexicon, POS tagging as follow-up). Do NOT preserve `theme.ts`'s cascade-order pattern; the sidecar marker ViewPlugin in `editor.ts` folds into the new walker.
   4. **Single persistent draftpad** — `?id=main` via `history.replaceState`, chosen after v3.1.1's full multi-window URL partitioning broke under macOS Safari PWA restart. CMD+N = ephemeral `?id=temp-*` pads. No dynamic sync between windows (Sean's explicit call).
   5. **Browser-first, shells later** — Capacitor + native Swift phased plan locked in `assets/docs/research/1_DEEP/native-wrapper/OPTIONS.md`; web app updates must "drop" into shells.
-  6. **Agent SDK pattern imported from rooted-joy (settled direction, build-time re-verify)** — when AI lands: end user connects their OWN Claude subscription via a guided `claude setup-token` flow on a small persistent host (never Vercel Functions — the SDK spawns CLI subprocesses); token lives ONLY in the host's encrypted store (never env/Vercel/DB); injected per-subprocess as `CLAUDE_CODE_OAUTH_TOKEN` from an explicit env allowlist; `auth_mode` = `subscription` | `api_key`, never both; startup assertion refuses ambient `ANTHROPIC_API_KEY`. Research citations: `~/Development/rooted-joy/assets/docs/archive/resources/RESEARCH/RESEARCH_2026-07_{AGENT_SDK,CLAUDE_OAUTH,AGENT_AUTH_HOSTS}.md`. Re-verify Anthropic's policy pages when this builds.
+  6. **Agent SDK pattern imported from an earlier project (settled direction, build-time re-verify)** — when AI lands: end user connects their OWN Claude subscription via a guided `claude setup-token` flow on a small persistent host (never Vercel Functions — the SDK spawns CLI subprocesses); token lives ONLY in the host's encrypted store (never env/Vercel/DB); injected per-subprocess as `CLAUDE_CODE_OAUTH_TOKEN` from an explicit env allowlist; `auth_mode` = `subscription` | `api_key`, never both; startup assertion refuses ambient `ANTHROPIC_API_KEY`. Re-verify Anthropic's policy pages when this builds.
 
 ### The Highlighting System as it ships today — six layers (the thing being replaced)
 
@@ -394,7 +394,7 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
   │   ├── icons/               # 8 PNGs (16→1024)
   │   └── sw.js                # SELF-DESTROYING service worker — do not remove until long after prod cutover
   ├── src/                     # 13 TS modules + styles — see Key Module Files
-  └── assets/docs/             # THOT_APP.md (this), GOALS.md, FEATURES.md, FORKS_FOR_SEAN.md,
+  └── assets/docs/             # THOT_APP.md (this), GOALS.md, FEATURES.md,
                                # research/ (RESEARCH_PROTOCOL ladder), archive/ (v6_0/, resources/)
   ```
 
@@ -526,9 +526,7 @@ Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlig
 
 - **Goals / review yardstick**: `assets/docs/GOALS.md`
 - **Feature pick-list (waves)**: `assets/docs/FEATURES.md`
-- **Sean's open decisions**: `assets/docs/FORKS_FOR_SEAN.md`
 - **Research tree**: `assets/docs/research/` (README explains buckets and the `thot:` convention)
-- **Kickoff prompt (v6 origin)**: `assets/docs/archive/v6_0/_KICKOFF_PROMPT.md`
 - **Global protocol**: `~/.agents/AGENTS.md` and the documents it points to
 
 ---
