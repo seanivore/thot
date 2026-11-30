@@ -33,7 +33,7 @@ Add your current **thoughts** in markdown. The *syntax highlighting* feels like 
 **Bold text** and *italic text* and \`inline code\`
 
 \`\`\`javascript
-const greeting = "Hello, Thot!";
+const greeting = "Hello, world!";
 console.log(greeting);
 \`\`\`
 
