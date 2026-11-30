@@ -9,7 +9,6 @@
   - [ ] **Highlighting rebuild**: single tree-walk ViewPlugin + flat scope table (`src/scopes.ts` wired in), tree-nesting priority, BLEND/FULL semantics, colors single-sourced — fixes nested emphasis, checked-`[x]`, tight-list colors, frontmatter mis-tagging
   - [ ] **Rule targeting system**: the human-describable rule model ("periods at end of sentences bright blue") — design session after `TARGETING_PRIOR_ART.md` research lands; prose-mode (B2: regex + lexicon) rides the same table
   - [ ] **textMateRules import**: consume Sean's VS Code JSON(C) (verbatim if possible — see research); his 45-rule config is the acceptance test
-  - [ ] **Autocorrect rewrite**: same behavior contract, sound transaction mechanics — kills the ghost-text deletion bug
   - [ ] **Light theme + theme toggle** (system-preference aware; dark stays first-class)
   - [ ] **Save/export from production**: Save As kept; export HTML; print-to-PDF simple mode (as-the-editor-looks; clean-prose mode optional)
   - [ ] **Sticky heading stack** (spec locked, was v4.2.0 — the flagship parity feature)

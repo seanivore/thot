@@ -11,7 +11,7 @@ A lightweight markdown editor where the source text is the interface. IDE-style 
   - **Highlighting that knows context.** `src/editor.ts` explains in code why Lezer's `ruleNodeProp.combine()` blocks context-dependent `styleTags` overrides. It works around them with a stack-based tree walk that tracks list context through enter and leave callbacks, and decorates only the visible ranges.
   - **Five custom highlight tags** (`src/highlight-tags.ts`) and a designed priority hierarchy: headings, bold, italic, code, lists, and quotes each read differently, with markers colored apart from content.
   - **A diagnosis worth keeping.** The inert `DocumentMeta` line in `src/editor.ts` records a finding: `@lezer/markdown` never emits that tag, and the bug it was meant to fix was a Setext heading.
-  - **Writing-first behaviors.** Autocorrect and auto-capitalization, paste as plain text with smart-quote normalization, hanging indent on wrapped lines, ⌘-click links and anchor jumps, and Enter on an empty bullet exits the list.
+  - **Writing-first behaviors.** Paste as plain text with smart-quote normalization, hanging indent on wrapped lines, ⌘-click links and anchor jumps, and Enter on an empty bullet exits the list.
   - **Zero-friction saving.** The draft autosaves to the browser and restores the cursor and scroll. ⌘O and ⌘S open and save real `.md` files.
   - **Browser-first on purpose.** v6 removed the installable PWA. `public/sw.js` is a self-destroying service worker that frees copies installed by older versions.
 

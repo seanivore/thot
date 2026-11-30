@@ -69,7 +69,6 @@ One continuous version counter for planning rounds and shipped releases alike; v
                           ↕
 ┌──────────────────────────────────────────────────────────────────┐
 │  Feature extensions (each its own module)                        │
-│  - autocorrect.ts (dictionary + capitalization; ghost-bug host)  │
 │  - paste-handler.ts · click-handlers.ts · hanging-indent.ts      │
 │  - theme.ts + highlight-tags.ts (dark-only palette, cascade)     │
 └──────────────────────────────────────────────────────────────────┘
@@ -251,7 +250,7 @@ The non-negotiable, verbatim: **"BUT THE MOST IMPORTANT IS PASSKEY"** — *"Pass
 
 ### Mobile & Touch (shipped, with known gaps)
 
-Sean's pushback on the shipped predictive-text suppression, verbatim (`thot:…v5_0_0_IMPLEMENT.md:970-974`, typos deliberately preserved): *"there nott autocorrectting at all still on movilw. weird… what we really need though is the autocorrwct."* / *"most notable is of course the lack of the initial cap for a new sentence… very necessary."* The tradeoff: suppressing the iOS predictive bar also kills native autocorrect; the custom engine narrows the gap; real fix is the native shell. Form-field confusion, verbatim (`:984`): *"srill got this weird bar above the predictive text options. it is usualy only for filling out FORMS…"*. Touch-cursor frustration (`:1016-1020`): *"it is incredibly difficult to paste or even hold down and move the cursor on mobile…"* — wants tap-count-gated modes. Share gap: mobile AirDrop sends the URL, not content (`:1006`). Selection color: *"very transparent faded green on top of the charcoal background… very difficult to see if it highlighted the whole word or not on mobile especially"* (`:290`). Cross-window sync, Sean's call: *"Do not sync dynamically"* — one persistent `main` pad; temp pads are islands; cross-device sync is a wave-3 feature. iPad is the priority mobile surface — *"so freaking often I wish I could edit my markdowns in bed on my iPad and Thot just isn't there yet"* (`thots.md:43`).
+Sean's pushback on the shipped predictive-text suppression, verbatim (`thot:…v5_0_0_IMPLEMENT.md:970-974`, typos deliberately preserved): *"there nott autocorrectting at all still on movilw. weird… what we really need though is the autocorrwct."* / *"most notable is of course the lack of the initial cap for a new sentence… very necessary."* The tradeoff: suppressing the iOS predictive bar also kills native autocorrect; the custom engine narrowed the gap until it was removed (2026-11-30); real fix is the native shell. Form-field confusion, verbatim (`:984`): *"srill got this weird bar above the predictive text options. it is usualy only for filling out FORMS…"*. Touch-cursor frustration (`:1016-1020`): *"it is incredibly difficult to paste or even hold down and move the cursor on mobile…"* — wants tap-count-gated modes. Share gap: mobile AirDrop sends the URL, not content (`:1006`). Selection color: *"very transparent faded green on top of the charcoal background… very difficult to see if it highlighted the whole word or not on mobile especially"* (`:290`). Cross-window sync, Sean's call: *"Do not sync dynamically"* — one persistent `main` pad; temp pads are islands; cross-device sync is a wave-3 feature. iPad is the priority mobile surface — *"so freaking often I wish I could edit my markdowns in bed on my iPad and Thot just isn't there yet"* (`thots.md:43`).
 
 ### The Highlight Priority Model (shipped logic, carried into the rebuild)
 
@@ -292,7 +291,7 @@ Nothing promoted publicly before wave 1 ships: the highlighting rebuild, light t
 
 | Wave       | Theme                                                                                              | Ship to               | Status            |
 | ---------- | -------------------------------------------------------------------------------------------------- | --------------------- | ----------------- |
-| **Wave 1** | True IDE markdown experience: scope-table highlighting rebuild, autocorrect rewrite (ghost bug), light+dark themes, save/export incl. simple PDF, IDE-parity picks | Production (public-ready) | Research running; IMPLEMENT drafting next |
+| **Wave 1** | True IDE markdown experience: scope-table highlighting rebuild, light+dark themes, save/export incl. simple PDF, IDE-parity picks | Production (public-ready) | Research running; IMPLEMENT drafting next |
 | **Wave 2** | Word-user onboarding: floating toolbar, dual-mode/visual editing, macOS shell (robust notes app UX), AI naming/organizing, Agent SDK "Connect your Claude account" | Web + macOS shell     | Direction only    |
 | **Wave 3** | Live collaboration: Claude in the document, team editing + track changes, passkey login, live markdown↔rich-text toggle, MCP access, iPadOS/iOS shells | Web + shells          | Direction only    |
 
@@ -343,7 +342,9 @@ The current system works but is at its expressiveness ceiling; three v4 fix atte
 
 Plus a parallel `hanging-indent.ts` ViewPlugin with its own regexes duplicating list/quote detection, and color truth declared in three conflicting places (`highlight-tags.ts` `colors`, literal hexes in `scopes.ts`, historical refs in `assets/docs/archive/resources/`). Known logic bug: nested emphasis — bold-outside-italic loses the italic (`**Like *this* line**`); the tree-nesting rebuild is the canonical fix.
 
-### The Ghost-Text Deletion Bug — evidence, not yet fixed
+### The Ghost-Text Deletion Bug — gone with autocorrect (2026-11-30)
+
+Autocorrect was removed on 2026-11-30: it capitalized the first letter of every line, including inside code blocks, and Sean chose removal over a patch. The ghost bug lived in that module, so it left with it. The analysis below is kept as the lessons any future autocorrect must not repeat; line numbers refer to `src/autocorrect.ts` as of `7ae3b40`.
 
 Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a word (sometimes `---`) persists visually and reappears until the last letter; the only escape is SHIFT+CMD+←, then delete the selection. Undocumented pre-v6; mechanism identified 2026-08-12 by code read of `src/autocorrect.ts`:
 
@@ -351,7 +352,7 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
   + **The workaround is the fingerprint**: select-to-line-start-and-delete works precisely because a selection delete is not a `delete.backward` user event, so the filter never fires (`:187`).
   + **The `---` variant**: the dictionary maps `"--" → "—"` (`:122`), so em-dash corrections near hyphen runs park a `lastCorrection` there; `-` is also inside the trigger word-charset (`:248`).
   + Aggravators: `update.view.dispatch()` called synchronously inside an `updateListener` (`:269`) re-enters the update cycle; `ignoredPositions` grows unboundedly; decorations rebuilt from scratch rather than mapped.
-  + **Disposition**: rewrite, don't patch — the wave-1 build rewrites the autocorrect engine against a complete spec (the feature's behavior contract is good; the transaction mechanics are not). Verify by repro during that build.
+  + **Disposition**: the engine was removed rather than rewritten (2026-11-30). Whether autocorrect comes back is open for Sean; if it does, it is built fresh against a complete spec (the old behavior contract, minus capitalizing code lines) with sound transaction mechanics.
 
 ### How Persistence Actually Works
 
@@ -393,7 +394,7 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
   ├── public/
   │   ├── icons/               # 8 PNGs (16→1024)
   │   └── sw.js                # SELF-DESTROYING service worker — do not remove until long after prod cutover
-  ├── src/                     # 13 TS modules + styles — see Key Module Files
+  ├── src/                     # 12 TS modules + styles — see Key Module Files
   └── assets/docs/             # THOT_APP.md (this), GOALS.md, FEATURES.md,
                                # research/ (RESEARCH_PROTOCOL ladder), archive/ (v6_0/, resources/)
   ```
@@ -405,8 +406,6 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
 **`src/scopes.ts`** (932 lines) — **DEAD CODE ON PURPOSE**: the drafted declarative scope table (66 scopes, 7 groups, priority bands, `userCustomizable`) that the wave-1 rebuild wires in. Do not delete; do not import until the rebuild.
 
 **`src/theme.ts` + `src/highlight-tags.ts`** — the dark-only palette (~130 color keys, single-sourced in `highlight-tags.ts` `colors`) and the cascade-ordered HighlightStyle being replaced.
-
-**`src/autocorrect.ts`** (285 lines) — dictionary + capitalization engine; hosts the ghost-bug mechanism (see Architecture Explained); scheduled for rewrite, behavior contract preserved.
 
 **`src/main.ts`, `src/persistence.ts`, `src/state.ts`, `src/file-system.ts`** — bootloader, content/state localStorage, file open/save-as/new-window/share.
 
