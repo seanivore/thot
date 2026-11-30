@@ -19,7 +19,7 @@
 **Actual part 1: not sure why they are in both locations**
 
 ```
-~/Development/thot/public/
+public/
 └── icons
     ├── 1024.png
     ├── 128.png
@@ -34,7 +34,7 @@
 **Actual part 2: not sure where they are in both locations**
 
 ```
-~/Development/thot/src/assets/icons
+src/assets/icons
 ├── 1024.png
 ├── 128.png
 ├── 16.png
@@ -47,7 +47,7 @@
 **These I created from my normal favicon site**
 
 ```
-~/Development/thot/docs/favicon-and-other-icons/
+docs/favicon-and-other-icons/
 ├── html-package
 │   ├── apple-touch-icon.png
 │   ├── favicon-96x96.png

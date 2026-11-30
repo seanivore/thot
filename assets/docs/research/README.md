@@ -1,8 +1,8 @@
 # Thot — Research
 
-The single research directory for the project, migrated intact from the pre-v6 repo (`~/Development/thot`, github.com/seanivore/thot) on 2026-08-12.
+The single research directory for the project, migrated intact from the pre-v6 repo (github.com/seanivore/thot) on 2026-08-12.
 
-Phase structure follows `~/.agents/references/RESEARCH_PROTOCOL.md`: `1_DEEP` → `2_FOCUS` → `3_FINAL`.
+Phase structure: `1_DEEP` → `2_FOCUS` → `3_FINAL`.
 
 ## Layout
 

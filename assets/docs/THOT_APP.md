@@ -10,7 +10,7 @@
   + **Purpose**: this document provides everything a new AI instance needs to understand and work on Thot effectively; it also serves as comprehensive technical documentation
   + **Use**: read this first before making any changes; update it after non-trivial changes ship
   + **The one-sentence product**: *"a 'super lightweight' and 'robust' notepad that is basically like TextEdit, but with IDE-like markdown semantic highlighting"* — source-is-the-view, never a split preview
-  + **Archive convention**: `thot:` path prefixes cite the pre-v6 repo at `~/Development/thot` (github.com/seanivore/thot), which is the permanent historical archive. Its planning docs were deliberately NOT copied here — this repo speaks only current truth. The old repo's `docs/archive/images/` holds all reference screenshots (deliberately uncommitted there; cite by path, view from disk)
+  + **Archive convention**: `thot:` path prefixes cite the pre-v6 repo (github.com/seanivore/thot), which is the permanent historical archive. Its planning docs were deliberately NOT copied here — this repo speaks only current truth. The old repo's `docs/archive/images/` holds all reference screenshots (deliberately uncommitted there; cite by path, view from disk)
 
 ## Version semantics — read this before trusting any old doc
 
@@ -24,7 +24,7 @@ One continuous version counter for planning rounds and shipped releases alike; v
 
   + **THOT_APP.md** holds finalized architecture, the design system, file-structure references, common pitfalls, the Functionality & Experience Specification, and the strategic roadmap *summary* (milestone level only).
   + **`vX_Y_Z_IMPLEMENT.md`** holds the active per-milestone detail. As chunks ship, IMPLEMENT sections condense and the architectural detail migrates here.
-  + Conflict rule: current IMPLEMENT beats this doc (this doc was likely not yet updated); this doc beats any *past* IMPLEMENT (those are frozen). See `~/.agents/protocol/DIRECTORY_PROTOCOL.md`.
+  + Conflict rule: current IMPLEMENT beats this doc (this doc was likely not yet updated); this doc beats any *past* IMPLEMENT (those are frozen).
 
 **Notation convention**: sections describing planned-but-not-shipped work are prefixed **`[spec-only]`**. No prefix = shipped behavior.
 
@@ -386,7 +386,7 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
 ## File Structure & Key Files
 
   ```text
-  ~/Development/thot-app/
+  ./
   ├── index.html               # Single #editor div + share button; icons; no PWA meta
   ├── package.json             # v6.0.0; CM6 + Lezer deps; scripts dev/build/preview
   ├── vite.config.ts           # Plain Vite (PWA deliberately removed — see comment in file)
@@ -527,7 +527,6 @@ Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlig
 - **Goals / review yardstick**: `assets/docs/GOALS.md`
 - **Feature pick-list (waves)**: `assets/docs/FEATURES.md`
 - **Research tree**: `assets/docs/research/` (README explains buckets and the `thot:` convention)
-- **Global protocol**: `~/.agents/AGENTS.md` and the documents it points to
 
 ---
 *Living doc. Update after every non-trivial ship; the F&E spec accumulates and is never thinned.*
