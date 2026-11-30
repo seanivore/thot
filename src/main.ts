@@ -6,7 +6,7 @@ import { saveState, loadState, forceSaveState, setStateId } from './state'
 import { shareDocument } from './file-system'
 
 // Welcome content for first-time users
-const welcomeContent = `# Thot
+const welcomeContent = `# Markdown Editor
 
 Add your current **thoughts** in markdown. The *syntax highlighting* feels like your favorite IDE. 
 
