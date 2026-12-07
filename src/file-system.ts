@@ -1,114 +1,158 @@
-// Thot - File System Operations
+// Thot — files. Open, Save As, new window, share, and the linked file:
+// where the browser allows it (Chromium: Chrome, Edge, Arc, Brave), a file
+// opened or saved here stays linked and every edit autosaves back to it.
+// Safari and Firefox have no write-back API; there Open reads, Save As
+// downloads, exactly as before.
 
-export async function openFile(setContentCallback: (content: string) => void): Promise<void> {
+type Handle = FileSystemFileHandle & {
+  queryPermission(o: { mode: 'readwrite' }): Promise<PermissionState>
+  requestPermission(o: { mode: 'readwrite' }): Promise<PermissionState>
+  createWritable(): Promise<{ write(d: string): Promise<void>; close(): Promise<void> }>
+}
+
+export const canLink = 'showSaveFilePicker' in window
+const AUTOSAVE_MS = 1000
+const types = [{ description: 'Markdown', accept: { 'text/markdown': ['.md', '.markdown', '.txt'] } }]
+
+let handle: Handle | null = null
+let diskStamp = 0          // lastModified of the file as we last read or wrote it
+let written = ''           // content as we last read or wrote it
+let timer = 0
+let windowId = 'main'
+
+export const linkedName = () => handle?.name ?? null
+const title = (dirty: boolean) => { if (handle) document.title = (dirty ? '• ' : '') + handle.name }
+
+// ── Remember the link across reloads (handles are storable in IndexedDB) ──
+const db = () => new Promise<IDBDatabase>((ok, fail) => {
+  const r = indexedDB.open('thot', 1)
+  r.onupgradeneeded = () => r.result.createObjectStore('handles')
+  r.onsuccess = () => ok(r.result); r.onerror = () => fail(r.error)
+})
+async function store(h: Handle | null) {
+  const tx = (await db()).transaction('handles', 'readwrite').objectStore('handles')
+  h ? tx.put(h, windowId) : tx.delete(windowId)
+}
+/** Re-link this window's file after a reload. Returns its name, if any. */
+export async function restoreLink(id: string): Promise<string | null> {
+  windowId = id
+  if (!canLink) return null
+  const r = (await db()).transaction('handles').objectStore('handles').get(id)
+  const h = await new Promise<Handle | undefined>((ok) => { r.onsuccess = () => ok(r.result) })
+  if (!h) return null
+  handle = h
+  const file = await h.getFile().catch(() => null)
+  if (!file) { await unlink(); return null }
+  diskStamp = file.lastModified
+  written = await file.text()
+  title(false)
+  return h.name
+}
+
+async function link(h: Handle, content: string, stamp: number) {
+  handle = h; written = content; diskStamp = stamp
+  title(false)
+  await store(h)
+}
+export async function unlink() { handle = null; await store(null) }
+
+async function write(content: string): Promise<boolean> {
+  if (!handle) return false
+  if (await handle.queryPermission({ mode: 'readwrite' }) !== 'granted' &&
+      await handle.requestPermission({ mode: 'readwrite' }) !== 'granted') return false
+  const disk = await handle.getFile()
+  if (disk.lastModified !== diskStamp && !confirm(
+    `${handle.name} changed on disk since Thot last saved it.\n\nOK: overwrite it with this version.\nCancel: stop autosaving to it (your text stays here).`)) {
+    await unlink(); document.title = 'Thot'; return false
+  }
+  const w = await handle.createWritable()
+  await w.write(content); await w.close()
+  written = content
+  diskStamp = (await handle.getFile()).lastModified
+  title(false)
+  return true
+}
+
+/** Called on every edit: debounced write-back to the linked file. */
+export function autosave(content: string) {
+  if (!handle) return
+  title(content !== written)
+  clearTimeout(timer)
+  timer = window.setTimeout(() => write(content), AUTOSAVE_MS)
+}
+/** ⌘S: write now. */
+export function saveNow(content: string) { clearTimeout(timer); return write(content) }
+
+/**
+ * When Thot regains focus, pick up edits made elsewhere (an IDE, an agent):
+ * if the file changed on disk and there are no unsaved edits here, load it.
+ */
+export async function syncFromDisk(current: string, load: (text: string) => void) {
+  if (!handle || current !== written) return
+  const disk = await handle.getFile().catch(() => null)
+  if (!disk || disk.lastModified === diskStamp) return
+  const text = await disk.text()
+  written = text; diskStamp = disk.lastModified
+  load(text)
+}
+
+export async function openFile(setContent: (content: string) => void): Promise<void> {
   try {
-    if ('showOpenFilePicker' in window) {
-      // Desktop Chrome/Edge
-      const [fileHandle] = await (window as any).showOpenFilePicker({
-        types: [
-          {
-            description: 'Text Files',
-            accept: {
-              'text/plain': ['.txt', '.md', '.markdown'],
-            },
-          },
-        ],
-        excludeAcceptAllOption: true,
-        multiple: false,
-      });
-      const file = await fileHandle.getFile();
-      const content = await file.text();
-      setContentCallback(content);
-
-      // Store handle for future saving if needed (out of scope for now to keep simple)
-      document.title = file.name;
-    } else {
-      // Fallback for Safari/iOS
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.md,.txt,.markdown';
-      input.onchange = (e: any) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const content = e.target?.result as string;
-          setContentCallback(content);
-          document.title = file.name;
-        };
-        reader.readAsText(file);
-      };
-      input.click();
+    if (canLink) {
+      const [h] = await (window as any).showOpenFilePicker({ types, excludeAcceptAllOption: false, multiple: false }) as Handle[]
+      const file = await h.getFile()
+      const content = await file.text()
+      await link(h, content, file.lastModified)
+      setContent(content)
+      h.requestPermission({ mode: 'readwrite' })   // ask now, while the click still counts
+      return
     }
+    const input = Object.assign(document.createElement('input'), { type: 'file', accept: '.md,.markdown,.txt' })
+    input.onchange = async () => {
+      const file = input.files?.[0]
+      if (!file) return
+      setContent(await file.text())
+      document.title = file.name
+    }
+    input.click()
   } catch (err) {
-    if ((err as Error).name !== 'AbortError') {
-      console.error('Error opening file:', err);
-    }
+    if ((err as Error).name !== 'AbortError') console.error('Error opening file:', err)
   }
 }
 
-export async function saveFileAs(content: string, suggestedName: string = 'thots.md'): Promise<void> {
+export async function saveFileAs(content: string): Promise<void> {
+  const suggestedName = handle?.name ?? 'thots.md'
   try {
-    if ('showSaveFilePicker' in window) {
-      // Desktop Chrome/Edge
-      const fileHandle = await (window as any).showSaveFilePicker({
-        suggestedName,
-        types: [
-          {
-            description: 'Markdown File',
-            accept: { 'text/markdown': ['.md'] },
-          },
-        ],
-      });
-      const writable = await fileHandle.createWritable();
-      await writable.write(content);
-      await writable.close();
-      document.title = fileHandle.name;
-    } else {
-      // Fallback for Safari/iOS
-      const blob = new Blob([content], { type: 'text/markdown' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = suggestedName;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 0);
+    if (canLink) {
+      const h = await (window as any).showSaveFilePicker({ suggestedName, types }) as Handle
+      await link(h, '', 0)
+      diskStamp = (await h.getFile()).lastModified
+      await write(content)
+      return
     }
+    const a = Object.assign(document.createElement('a'), {
+      href: URL.createObjectURL(new Blob([content], { type: 'text/markdown' })), download: suggestedName,
+    })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 0)
   } catch (err) {
-    if ((err as Error).name !== 'AbortError') {
-      console.error('Error saving file:', err);
-    }
+    if ((err as Error).name !== 'AbortError') console.error('Error saving file:', err)
   }
 }
 
 export function newWindow() {
   const url = new URL(window.location.href)
-  // Spawn a temporary, isolated scratchpad so it doesn't collide with 'main'
+  // A temporary, isolated scratchpad so it never collides with 'main'
   url.searchParams.set('id', 'temp-' + Math.random().toString(36).substring(2, 8))
   window.open(url.href, '_blank', 'noopener,noreferrer')
 }
 
 export async function shareDocument(content: string): Promise<void> {
-  if (navigator.share) {
-    try {
-      // Try to extract a title from the first heading
-      const match = content.match(/^#{1,6}\s+(.+)$/m);
-      const title = match ? match[1] : 'Thot Note';
-
-      await navigator.share({
-        title: title,
-        text: content,
-      });
-    } catch (err) {
-      if ((err as Error).name !== 'AbortError') {
-        console.error('Error sharing:', err);
-      }
-    }
-  } else {
-    alert('Sharing is not supported on this browser.');
+  if (!navigator.share) return alert('Sharing is not supported on this browser.')
+  try {
+    const title = content.match(/^#{1,6}\s+(.+)$/m)?.[1] ?? 'Thot Note'
+    await navigator.share({ title, text: content })
+  } catch (err) {
+    if ((err as Error).name !== 'AbortError') console.error('Error sharing:', err)
   }
 }

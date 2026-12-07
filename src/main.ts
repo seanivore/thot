@@ -1,9 +1,11 @@
 // Thot v2 - Main Entry Point
 import './styles/main.css'
-import { createEditor, getContent, getCursorPos, getScrollTop, setCursorPos, setScrollTop } from './editor'
+import { createEditor, getContent, setContent, getCursorPos, getScrollTop, setCursorPos, setScrollTop } from './editor'
 import { saveContent, loadContent, forceSave, hasSavedContent, setPersistenceId } from './persistence'
 import { saveState, loadState, forceSaveState, setStateId } from './state'
-import { shareDocument } from './file-system'
+import { shareDocument, autosave, restoreLink, syncFromDisk } from './file-system'
+import { toggleTheme } from './theme'
+import { installPrint } from './export'
 
 // Welcome content for first-time users
 const welcomeContent = `# Markdown Editor
@@ -112,8 +114,9 @@ function init() {
     parent: editorElement,
     initialContent,
     onChange: (content) => {
-      // Auto-save content with debounce
+      // Auto-save content with debounce; and to the linked file, if any
       saveContent(content)
+      autosave(content)
     },
     onStateChange: (cursorPos, scrollTop) => {
       // Auto-save state with debounce
@@ -152,6 +155,16 @@ function init() {
       })
     }
   })
+
+  // Linked file: re-link after reload; pick up edits made elsewhere on focus
+  restoreLink(windowId)
+  window.addEventListener('focus', () => syncFromDisk(getContent(view), (text) => setContent(view, text)))
+
+  // Print / Save as PDF renders the whole document as the editor shows it
+  installPrint(() => view.state)
+
+  // Theme button
+  document.getElementById('btn-theme')?.addEventListener('click', () => { toggleTheme(view); view.focus() })
 
   // Focus the editor
   view.focus()

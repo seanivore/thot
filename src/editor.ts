@@ -1,25 +1,18 @@
-// Thot v2 - CodeMirror Editor Setup
-import { EditorView, ViewPlugin, ViewUpdate, Decoration, DecorationSet, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view'
-import { EditorState, RangeSetBuilder, Compartment } from '@codemirror/state'
+// Thot - CodeMirror Editor Setup
+import { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine } from '@codemirror/view'
+import { EditorState, Compartment } from '@codemirror/state'
 import { closeBrackets } from '@codemirror/autocomplete'
-import { markdown, markdownLanguage } from '@codemirror/lang-markdown'
-import { languages } from '@codemirror/language-data'
-import { syntaxTree } from '@codemirror/language'
+import { syntaxTree, bracketMatching, indentOnInput } from '@codemirror/language'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
-import { bracketMatching, indentOnInput } from '@codemirror/language'
-import { styleTags, tags } from '@lezer/highlight'
-import { thotTheme } from './theme'
+import { language } from './language'
+import { highlighter } from './highlighter'
+import { themeExtension, tokenHighlighting, toggleTheme } from './theme'
 import { hangingIndentPlugin } from './hanging-indent'
 import { forceSave } from './persistence'
-import { openFile, saveFileAs, newWindow } from './file-system'
+import { openFile, saveFileAs, newWindow, saveNow, linkedName } from './file-system'
+import { exportHTML } from './export'
 import { pastePlainText } from './paste-handler'
 import { interactiveLinks } from './click-handlers'
-import {
-  colors,
-  bulletContentTag,
-  orderedContentTag,
-  tableTag,
-} from './highlight-tags'
 
 export interface EditorConfig {
   parent: HTMLElement
@@ -27,118 +20,6 @@ export interface EditorConfig {
   onChange?: (content: string) => void
   onStateChange?: (cursorPos: number, scrollTop: number) => void
 }
-
-// ═══════════════════════════════════════════════════════════════════
-// Targeted ViewPlugin for context-dependent marker highlighting
-//
-// WHY THIS IS NEEDED:
-// Lezer's ruleNodeProp.combine() merges base parser rules with
-// extension rules sorted by depth (lower depth first). getStyleTags()
-// returns the first matching rule. The base parser's no-context
-// depth=0 rules (e.g. ListMark → processingInstruction) always match
-// before our context-dependent rules can be evaluated.
-//
-// This ViewPlugin handles ONLY the 3 cases where we need to
-// differentiate a marker by its parent context:
-//   1. ListMark inside BulletList → gold
-//   2. ListMark inside OrderedList → red
-//   3. CodeMark inside InlineCode → red-orange
-//
-// Everything else works through styleTags + HighlightStyle cascade.
-// ═══════════════════════════════════════════════════════════════════
-
-// Inline styles guarantee these override any HighlightStyle CSS class,
-// since inline style attributes have the highest CSS specificity.
-const bulletMarkDeco = Decoration.mark({ attributes: { style: `color: ${colors.bulletMarker}; font-weight: 700` } })
-const numberMarkDeco = Decoration.mark({ attributes: { style: `color: ${colors.numberedMarker}; font-weight: 700` } })
-const inlineCodeMarkDeco = Decoration.mark({ attributes: { style: `color: ${colors.inlineCode}` } })
-const checkboxCheckedDeco = Decoration.mark({ attributes: { style: `color: ${colors.checkboxChecked}` } })
-
-function buildMarkerDecorations(view: EditorView): DecorationSet {
-  const builder = new RangeSetBuilder<Decoration>()
-  const tree = syntaxTree(view.state)
-  const decos: { from: number; to: number; deco: Decoration }[] = []
-
-  for (const { from, to } of view.visibleRanges) {
-    // Stack-based context tracking — avoids .node.parent which can fail
-    // on Lezer buffer nodes. enter/leave callbacks track which list type
-    // we're currently inside, so ListMark just checks the stack.
-    const listStack: string[] = []
-
-    tree.iterate({
-      from,
-      to,
-      enter(node) {
-        // Track list context via stack
-        if (node.name === 'BulletList') { listStack.push('bullet'); return }
-        if (node.name === 'OrderedList') { listStack.push('ordered'); return }
-
-        // List markers — use stack to determine bullet vs numbered
-        if (node.name === 'ListMark' && listStack.length > 0) {
-          const listType = listStack[listStack.length - 1]
-          if (listType === 'bullet') {
-            decos.push({ from: node.from, to: node.to, deco: bulletMarkDeco })
-          } else {
-            decos.push({ from: node.from, to: node.to, deco: numberMarkDeco })
-          }
-          return
-        }
-
-        // Inline code marks — backticks should match code text color
-        // CodeMark inside InlineCode → red-orange; inside FencedCode → stays blue-purple
-        if (node.name === 'CodeMark') {
-          let parent = node.node.parent
-          while (parent) {
-            if (parent.name === 'InlineCode') {
-              decos.push({ from: node.from, to: node.to, deco: inlineCodeMarkDeco })
-              return
-            }
-            if (parent.name === 'FencedCode') {
-              return
-            }
-            parent = parent.parent
-          }
-        }
-
-        // Checked task markers — TaskMarker spans `[ ]` or `[x]` (3 chars);
-        // only the checked variant gets the darker color
-        if (node.name === 'TaskMarker') {
-          const text = view.state.sliceDoc(node.from, node.to)
-          if (text === '[x]' || text === '[X]') {
-            decos.push({ from: node.from, to: node.to, deco: checkboxCheckedDeco })
-          }
-          return
-        }
-      },
-      leave(node) {
-        if (node.name === 'BulletList' || node.name === 'OrderedList') {
-          listStack.pop()
-        }
-      }
-    })
-  }
-
-  decos.sort((a, b) => a.from - b.from || a.to - b.to)
-  for (const { from, to, deco } of decos) {
-    if (from < to) builder.add(from, to, deco)
-  }
-  return builder.finish()
-}
-
-const markerDecorations = ViewPlugin.fromClass(
-  class {
-    decorations: DecorationSet
-    constructor(view: EditorView) {
-      this.decorations = buildMarkerDecorations(view)
-    }
-    update(update: ViewUpdate) {
-      if (update.docChanged || update.viewportChanged) {
-        this.decorations = buildMarkerDecorations(update.view)
-      }
-    }
-  },
-  { decorations: (v) => v.decorations }
-)
 
 export const spellcheckCompartment = new Compartment()
 
@@ -159,66 +40,6 @@ export function createEditor(config: EditorConfig): EditorView {
       onStateChange(cursorPos, scrollTop)
     }
   })
-
-  // styleTags overrides for markdown parser
-  //
-  // HOW THESE WORK:
-  // - Simple name overrides (HeaderMark, QuoteMark, etc.) work because at
-  //   depth=0, the extension's rule is placed BEFORE the base parser's rule
-  //   by combine(), so getStyleTags() returns the extension rule first.
-  // - Inherit rules (BulletList/..., OrderedList/..., Table/...) work because
-  //   at depth=0, the extension's inherit rule replaces the base's inherit rule.
-  // - Context-based overrides (InlineCode/CodeMark, etc.) are BLOCKED by
-  //   combine() — the base parser's depth=0 no-context rule always matches
-  //   first. These cases are handled by the ViewPlugin above instead.
-  const markdownStyleOverrides = {
-    props: [
-      styleTags({
-        // ═══ MARKER OVERRIDES (depth=0, same depth as base → extension wins) ═══
-
-        // DocumentMeta: inert, kept on purpose. Verified in v4.0.0: @lezer/markdown
-        // never emits DocumentMeta for markdown content; the tag only fires for an
-        // HTML/XML DoctypeDecl. The orange "---" line this was meant to fix is a
-        // SetextHeading2 (CommonMark promotes the paragraph above a "---" to H2).
-        // Left in so the intent stays visible; the real fix is the scope rebuild.
-        DocumentMeta: tags.processingInstruction,
-
-        // Heading # markers → same color as heading text
-        HeaderMark: tags.heading,
-
-        // Blockquote > markers → same color as blockquote text
-        QuoteMark: tags.quote,
-
-        // Strikethrough ~~ markers → same as strikethrough text
-        StrikethroughMark: tags.strikethrough,
-
-        // Link []() markers → same color as link text
-        LinkMark: tags.link,
-
-        // Superscript ^ markers
-        SuperscriptMark: tags.special(tags.content),
-
-        // Subscript ~ markers
-        SubscriptMark: tags.special(tags.content),
-
-        // Horizontal rule --- → mint
-        HorizontalRule: tags.contentSeparator,
-
-        // ═══ CONTENT OVERRIDES (inherit mode, depth=0 → extension wins) ═══
-
-        // Bullet list content → cyan
-        // Restricted to direct list-item paragraphs to avoid CommonMark
-        // lazy-continuation bleed onto trailing/blank-separated paragraphs.
-        'BulletList/ListItem/Paragraph': bulletContentTag,
-
-        // Ordered list content → pink (same restriction reasoning)
-        'OrderedList/ListItem/Paragraph': orderedContentTag,
-
-        // Table content → lime
-        'Table/...': tableTag,
-      })
-    ]
-  }
 
   const state = EditorState.create({
     doc: initialContent,
@@ -251,15 +72,11 @@ export function createEditor(config: EditorConfig): EditorView {
       // Hanging indent (line decorations — lowest priority)
       hangingIndentPlugin,
 
-      // Context-dependent marker decorations (list markers, inline code marks)
-      markerDecorations,
-
-      // Markdown language support with GFM base, custom style overrides, and code languages
-      markdown({
-        base: markdownLanguage,  // Enables GFM (Table, Strikethrough, TaskList) + Subscript, Superscript, Emoji
-        codeLanguages: languages,
-        extensions: [markdownStyleOverrides],
-      }),
+      // Markdown (+ front matter) and its highlighting: scope-table walker for
+      // markdown, token colors for embedded languages
+      language,
+      highlighter,
+      tokenHighlighting,
 
       // Keybindings
       keymap.of([
@@ -299,6 +116,7 @@ export function createEditor(config: EditorConfig): EditorView {
           key: 'Mod-s',
           run: (view: EditorView) => {
             forceSave(view.state.doc.toString())
+            saveNow(view.state.doc.toString())
             return true
           },
         },
@@ -319,6 +137,22 @@ export function createEditor(config: EditorConfig): EditorView {
                 changes: { from: 0, to: view.state.doc.length, insert: content }
               })
             })
+            return true
+          }
+        },
+        // CMD+Shift+E — Export HTML (as the editor looks)
+        {
+          key: 'Mod-Shift-e',
+          run: (view: EditorView) => {
+            exportHTML(view.state, linkedName() ?? 'thots.md')
+            return true
+          }
+        },
+        // CMD+Shift+L — Toggle light / dark
+        {
+          key: 'Mod-Shift-l',
+          run: (view: EditorView) => {
+            toggleTheme(view)
             return true
           }
         },
@@ -353,8 +187,8 @@ export function createEditor(config: EditorConfig): EditorView {
       // Line wrapping at window edge
       EditorView.lineWrapping,
 
-      // Thot dark theme (editor chrome + syntax highlighting — highest priority)
-      thotTheme,
+      // Editor chrome + light/dark switching
+      themeExtension(() => view),
 
       // Change listener
       updateListener
