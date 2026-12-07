@@ -35,6 +35,16 @@ A true IDE markdown editing experience, in the browser, that Sean can finally ha
 
 A gap review's job includes **finding the capabilities and connections the plan doesn't yet have** — not only verifying that what's written works.
 
+## How Decisions Get Made
+
+Every main session states this in one line in its first reply, so Sean can change it (`~/.agents/AGENTS.md` § V, "State the decision mode"). Every kickoff prompt and compact argument carries it forward, exceptions included.
+
+- **The lens:** user-first, settings-up. Each call is judged by what the person using or adjusting the feature sees, starting from its setting.
+- **What reaches Sean:** a fact only he knows, his own files, his hands (a credential, a sign-off), a taste call that needs his eyes, and any destructive or outward-facing action his delegation didn't cover. Everything else is decided, with a one-line reason in the decisions record: the active IMPLEMENT when the session is working on that build; otherwise a Decisions section in this repo's README (create it if it's absent).
+- **Not a small or medium call:** a question about one control inside a flow nobody has walked. Bring Sean the walk instead.
+- **The list:** at most ten one-line items, each ending with the agent's default in square brackets, so he can answer by exception.
+- **Exceptions for this project:** design review always needs his eyes. Public voice (posts, messages) comes to him as defaults.
+
 ## How reviews use this doc
 
 Angle A (and any product-holism pass) measures the build against THIS: *does it deliver these goals, and are the pieces connected into the system described above?* **Missing functionality and missing valuable interconnections are first-class gaps** — especially early, before code exists, when integration is cheapest to add.
