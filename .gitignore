@@ -90,3 +90,8 @@ CLAUDE.local.md
 dist/
 .vercel
 .env*
+
+# Agent pointer files: local only. Private notes and handoffs live in the private companion repo.
+.agents/
+.claude/
+.cursor/
