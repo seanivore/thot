@@ -63,14 +63,15 @@ One continuous version counter for planning rounds and shipped releases alike; v
 │  src/editor.ts — CodeMirror 6 assembly                           │
 │  - markdown(GFM) + lang-data lazy code-block languages           │
 │  - styleTags overrides + sidecar marker ViewPlugin (see          │
-│    Highlighting System — six layers, rebuild pending)            │
+│    Highlighting System — scope-table walker, v6.0.1)            │
 │  - custom keymap (Enter list-exit, Mod-s/o/n/Shift-s/Shift-c)    │
 └──────────────────────────────────────────────────────────────────┘
                           ↕
 ┌──────────────────────────────────────────────────────────────────┐
 │  Feature extensions (each its own module)                        │
 │  - paste-handler.ts · click-handlers.ts · hanging-indent.ts      │
-│  - theme.ts + highlight-tags.ts (dark-only palette, cascade)     │
+│  - palette.ts + theme.ts (light/dark vars) · highlighter.ts      │
+│  - export.ts (HTML, print/PDF) · file-system.ts (linked file)    │
 └──────────────────────────────────────────────────────────────────┘
                           ↕
 ┌──────────────────────────────────────────────────────────────────┐
@@ -329,18 +330,16 @@ Single-page static app: `index.html` mounts one CodeMirror 6 `EditorView`; every
   5. **Browser-first, shells later** — Capacitor + native Swift phased plan locked in `assets/docs/research/1_DEEP/native-wrapper/OPTIONS.md`; web app updates must "drop" into shells.
   6. **Agent SDK pattern imported from an earlier project (settled direction, build-time re-verify)** — when AI lands: end user connects their OWN Claude subscription via a guided `claude setup-token` flow on a small persistent host (never Vercel Functions — the SDK spawns CLI subprocesses); token lives ONLY in the host's encrypted store (never env/Vercel/DB); injected per-subprocess as `CLAUDE_CODE_OAUTH_TOKEN` from an explicit env allowlist; `auth_mode` = `subscription` | `api_key`, never both; startup assertion refuses ambient `ANTHROPIC_API_KEY`. Re-verify Anthropic's policy pages when this builds.
 
-### The Highlighting System as it ships today — six layers (the thing being replaced)
+### The Highlighting System (v6.0.1 — scope-table walker)
 
-The current system works but is at its expressiveness ceiling; three v4 fix attempts all hit the same wall and were deferred wholesale ("don't fight the current system"). The layers, so no one re-derives them:
+One walk of the syntax tree drives all markdown highlighting; the six-layer system (styleTags overrides, custom tags, sidecar marker plugin, cascade-ordered HighlightStyle) is gone. Full design, decisions and pitfalls: `assets/docs/archive/v6_0/v6_0_1_IMPLEMENT.md`.
 
-  1. **Lezer parse tree** — `markdown({ base: markdownLanguage, codeLanguages: languages, extensions: [markdownStyleOverrides] })` (`src/editor.ts:260`), GFM + subscript/superscript/emoji.
-  2. **`styleTags` overrides** (`src/editor.ts:175-220`) — 12 rules; context-based overrides are blocked by Lezer's `ruleNodeProp.combine()` precedence (the base parser's depth-0 rules match first), which is the root reason layers 3–4 exist.
-  3. **5 custom Lezer tags** (`src/highlight-tags.ts:8-17`) — two (`bulletMarkTag`, `orderedMarkTag`) are orphaned: styled in theme.ts but no longer assigned by any styleTags rule.
-  4. **Sidecar marker ViewPlugin** (`src/editor.ts:53-142`) — inline-`style` mark decorations for list markers / inline-code marks / checked tasks, existing specifically to out-specify the HighlightStyle CSS; the checked-`[x]` case still loses and does not render.
-  5. **`HighlightStyle.define` cascade** (`src/theme.ts:97-255`) — ~130 entries where ARRAY ORDER is the priority mechanism; includes a same-tag double-entry hack for url-beats-link.
-  6. **Editor chrome theme + CSS** (`src/theme.ts:18-84`, `src/styles/main.css`).
+  1. **`src/language.ts`** — `yamlFrontmatter({ content: markdown(GFM + lazy code languages) })`; a leading `---` block is YAML front matter.
+  2. **`src/scopes.ts`** — the flat table: each row matches node paths (`BulletList/ListItem/ListMark`, optional text regex), has a priority, `full` or `blend` mode, a style naming a palette hue, and settings-UI fields.
+  3. **`src/highlighter.ts`** — `collect()` walks visible ranges, keeps the stack of matched scopes, folds them (priority ascending, deeper wins ties; `full` replaces, `blend` overwrites only its listed properties) and emits flat inline-styled spans plus line colors for code/front matter blocks. Pure; `export.ts` reuses it on the whole document.
+  4. **`src/theme.ts`** — writes `palette.ts` as `--thot-*` variables on `:root[data-theme]`, the editor chrome, and a token `HighlightStyle` scoped to every language except markdown (fenced code, HTML, YAML).
 
-Plus a parallel `hanging-indent.ts` ViewPlugin with its own regexes duplicating list/quote detection, and color truth declared in three conflicting places (`highlight-tags.ts` `colors`, literal hexes in `scopes.ts`, historical refs in `assets/docs/archive/resources/`). Known logic bug: nested emphasis — bold-outside-italic loses the italic (`**Like *this* line**`); the tree-nesting rebuild is the canonical fix.
+Hanging indent (`hanging-indent.ts`) still has its own regexes; fold it into the walker's line output when lists are next touched.
 
 ### The Ghost-Text Deletion Bug — gone with autocorrect (2026-11-30)
 
@@ -356,7 +355,7 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
 
 ### How Persistence Actually Works
 
-`src/main.ts` bootloader: no `?id=` → `history.replaceState` sets `?id=main`; legacy un-suffixed keys migrated once. Content saves to `localStorage['thot:content:<id>']` (500ms debounce), cursor+scroll to `thot:state:<id>` (250ms); force-save on CMD+S / `beforeunload` / `visibilitychange`. Cursor/scroll restore on load via rAF + 50ms timeout (timing-sensitive; see Pitfalls). CMD+O / CMD+Shift+S use the File System Access API with fallbacks; no file handle is retained after save-as (no "save back to same file" yet).
+`src/main.ts` bootloader: no `?id=` → `history.replaceState` sets `?id=main`; legacy un-suffixed keys migrated once. Content saves to `localStorage['thot:content:<id>']` (500ms debounce), cursor+scroll to `thot:state:<id>` (250ms); force-save on CMD+S / `beforeunload` / `visibilitychange`. Cursor/scroll restore on load via rAF + 50ms timeout (timing-sensitive; see Pitfalls). CMD+O / CMD+Shift+S link the window to the file where the File System Access API exists (Chromium only): edits autosave back to it 1s after typing stops, the handle survives reloads (IndexedDB `thot`), and refocusing Thot loads changes made by other apps when there are no unsaved edits. Safari/Firefox: open reads, Save As downloads.
 
 ---
 
@@ -403,9 +402,11 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
 
 **`src/editor.ts`** (409 lines) — CM6 assembly: extension array, styleTags overrides, sidecar marker ViewPlugin, custom keymap (Enter list-exit, Mod-s/o/n/Shift-s, Mod-Shift-c spellcheck toggle), content/cursor/scroll helpers.
 
-**`src/scopes.ts`** (932 lines) — **DEAD CODE ON PURPOSE**: the drafted declarative scope table (66 scopes, 7 groups, priority bands, `userCustomizable`) that the wave-1 rebuild wires in. Do not delete; do not import until the rebuild.
+**`src/scopes.ts`, `src/highlighter.ts`, `src/language.ts`** — the highlighting substrate (see § The Highlighting System).
 
-**`src/theme.ts` + `src/highlight-tags.ts`** — the dark-only palette (~130 color keys, single-sourced in `highlight-tags.ts` `colors`) and the cascade-ordered HighlightStyle being replaced.
+**`src/palette.ts` + `src/theme.ts`** — every color per theme as named hues; CSS variables, chrome, embedded-language tokens, light/dark switching (system until toggled; `thot-theme`).
+
+**`src/export.ts`** — `renderLines()` (whole document as the editor shows it) feeding the HTML export and `#print-root` for printing.
 
 **`src/main.ts`, `src/persistence.ts`, `src/state.ts`, `src/file-system.ts`** — bootloader, content/state localStorage, file open/save-as/new-window/share.
 
@@ -415,9 +416,9 @@ Symptom (Sean, v6 kickoff): randomly while deleting a line backwards, part of a 
 
 ## Design System & Styling
 
-### Color Scheme (dark-only today; light theme is a wave-1 deliverable)
+### Color Scheme (light + dark, `src/palette.ts`)
 
-Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlights (full ~130-key truth in `src/highlight-tags.ts`): headings `#FF9D00` ExtraBold; bold `#FFD866` ExtraBold; italic `#BF437F` ExtraBoldItalic; inline code `#F34D3E`; fenced-code delimiter `#6767fc` / content `#8989e3`; bullet marker `#dfc532` bold / content `#8aeefb`; numbered marker `#ff6b6b` bold / content `#f8a5c2`; blockquote `#E6DB74` ThinItalic; strikethrough `#6272A4` Thin; table `#e2ff79`; link `#AB9DF2` bold; checkbox `#8BE9FD` (checked `#5A7DB8` spec'd, doesn't render — cascade casualty); horizontal rule `#93f9c6`; frontmatter `#BD93F9`. Light-theme reference material: `assets/docs/archive/resources/typora-app-css-themes/everforest-light.css` and Sean's original `old-theme-ref.ts`. Palette history holds known conflicts across its three source layers — the rebuild resolves color truth into the scope table.
+Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlights (dark values; light values are derived for ≥4.6:1 on `#FAF9F6`, awaiting Sean's eye pass): headings `#FF9D00` ExtraBold; bold `#FFD866` ExtraBold; italic `#BF437F` ExtraBoldItalic; inline code `#F34D3E`; fenced-code delimiter `#6767fc` / content `#8989e3`; bullet marker `#dfc532` bold / content `#8aeefb`; numbered marker `#ff6b6b` bold / content `#f8a5c2`; blockquote `#E6DB74` ThinItalic; strikethrough `#6272A4` Thin; table `#e2ff79`; link `#AB9DF2` bold; checkbox `#8BE9FD` / checked `#5A7DB8`; horizontal rule `#93f9c6`; frontmatter `#BD93F9`. Light-theme reference material: `assets/docs/archive/resources/typora-app-css-themes/everforest-light.css` and Sean's original `old-theme-ref.ts`. Palette history holds known conflicts across its three source layers — the rebuild resolves color truth into the scope table.
 
 ### Typography
 
@@ -436,9 +437,9 @@ Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlig
 ### Things That Look Like Bugs But Aren't
 
   1. Indented text (4+ spaces) turns code-block colored — CommonMark spec behavior; Sean's countervailing prose about sub-list tabbing is recorded in the F&E spec; a threshold preference is a candidate, not a bug fix.
-  2. Tight-list item text renders foreground-white instead of cyan/pink — accepted regression from the v4 bleed fix; the rebuild restores it. Do not revert the bleed fix.
-  3. `src/scopes.ts` imported by nothing — intentional; it is the rebuild spec (see Key Module Files).
-  4. Checked `[x]` tasks don't show their spec'd darker blue — known cascade-specificity loss, waits for the rebuild.
+  2. Markdown spans use inline `style` attributes, not classes — deliberate: one flat span per run makes the result independent of CodeMirror's overlap order; colors are CSS variables so theme switches repaint nothing.
+  3. Extension order `language, highlighter, tokenHighlighting` in `editor.ts` is load-bearing (precedence decides nesting with token spans).
+  4. localStorage still saves every edit when a file is linked — the safety net, not a leftover.
 
 ### Common Mistakes to Avoid
 
@@ -499,6 +500,7 @@ Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlig
 | ----------------------- | ------------------------------------------ |
 | `thot:content:<id>`     | Document content (default id `main`)       |
 | `thot:state:<id>`       | Cursor position + scroll offset            |
+| `thot-theme`            | `light` / `dark` once toggled (absent = system) |
 
 ### Keyboard Shortcuts (custom, atop CM6 defaults)
 
@@ -508,6 +510,9 @@ Background `#1a1a1a`, foreground `#e6e6e6` Medium(500). Semantic palette highlig
 | `⌘S` / `⌘⇧S`   | Force-save / Save As (real file)         |
 | `⌘O` / `⌘N`    | Open file / new ephemeral temp pad       |
 | `⌘⇧C`          | Toggle browser spellcheck                |
+| `⌘⇧L`          | Toggle light / dark                      |
+| `⌘⇧E`          | Export HTML (as the editor looks)        |
+| `⌘P`           | Print / Save as PDF (whole document)     |
 | `⌘Click`       | Open URL / jump to `#anchor`             |
 
 ---

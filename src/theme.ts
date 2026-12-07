@@ -1,264 +1,102 @@
-// Thot v2 - Dark Theme for CodeMirror 6
-// All colors imported from highlight-tags.ts (single source of truth)
+// Thot themes — light and dark, system-aware, one CSS-variable swap apart.
+// palette.ts holds the colors; this file writes them as --thot-* variables,
+// styles the editor chrome with them, and colors embedded-language tokens
+// (fenced code, HTML, front matter YAML). Markdown itself is highlighter.ts.
 import { EditorView } from '@codemirror/view'
-import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
-import { tags } from '@lezer/highlight'
-import {
-  colors,
-  bulletMarkTag,
-  orderedMarkTag,
-  bulletContentTag,
-  orderedContentTag,
-  tableTag,
-} from './highlight-tags'
+import { Compartment } from '@codemirror/state'
+import { HighlightStyle, syntaxHighlighting, languageDataProp } from '@codemirror/language'
+import { Highlighter, tags as t, Tag } from '@lezer/highlight'
+import { palette, chrome, ThemeName, Hue } from './palette'
+import { md } from './language'
 
-/**
- * Editor chrome theme (gutters, cursor, selection, scrollbar, etc.)
- */
-export const thotEditorTheme = EditorView.theme({
-  '&': {
-    backgroundColor: colors.bg,
-    color: colors.fg,
-    height: '100%',
-    fontSize: '12px',
-  },
-  '.cm-scroller': {
-    fontFamily: '"JetBrains Mono NL", monospace',
-    lineHeight: '1.5',
-    padding: '16px',
-  },
-  '.cm-content': {
-    caretColor: colors.cursor,
-    fontWeight: '500',
-    paddingBottom: '30vh !important',
-  },
-  '.cm-cursor, .cm-dropCursor': {
-    borderLeftColor: colors.cursor,
-    borderLeftWidth: '2px',
-  },
-  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': {
-    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-  },
-  '.cm-activeLine': {
-    backgroundColor: 'rgba(68, 71, 90, 0.3)',
-  },
-  '.cm-gutters': {
-    backgroundColor: colors.bg,
-    color: colors.gutter,
-    border: 'none',
-    paddingRight: '8px',
-  },
-  '.cm-activeLineGutter': {
-    backgroundColor: 'transparent',
-    color: colors.fg,
-  },
+// ── CSS variables ────────────────────────────────────────────────────────
+const vars = (name: ThemeName) =>
+  Object.entries({ ...palette[name], ...chrome[name] }).map(([k, v]) => `--thot-${k}:${v}`).join(';')
+const sheet = document.createElement('style')
+sheet.textContent = `:root[data-theme=dark]{${vars('dark')};color-scheme:dark}:root[data-theme=light]{${vars('light')};color-scheme:light}`
+document.head.append(sheet)
+export const paletteCss = sheet.textContent
+
+// ── Editor chrome ────────────────────────────────────────────────────────
+const editorTheme = EditorView.theme({
+  '&': { backgroundColor: 'var(--thot-bg)', color: 'var(--thot-fg)', height: '100%', fontSize: '12px' },
+  '.cm-scroller': { fontFamily: '"JetBrains Mono NL", monospace', lineHeight: '1.5', padding: '16px' },
+  '.cm-content': { caretColor: 'var(--thot-cursor)', fontWeight: '500', paddingBottom: '30vh !important' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--thot-cursor)', borderLeftWidth: '2px' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection': { backgroundColor: 'var(--thot-selection)' },
+  '.cm-activeLine': { backgroundColor: 'var(--thot-activeLine)' },
+  '.cm-gutters': { backgroundColor: 'var(--thot-bg)', color: 'var(--thot-gutter)', border: 'none', paddingRight: '8px' },
+  '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--thot-fg)' },
   '.cm-gutter.cm-lineNumbers': {
-    display: 'flex !important',
-    flexDirection: 'column',
-    flexShrink: '0',
-    boxSizing: 'border-box',
-    minHeight: '100%',
-    overflow: 'hidden',
-    alignItems: 'flex-end',
-    alignContent: 'flex-end',
-    flexWrap: 'wrap',
+    display: 'flex !important', flexDirection: 'column', flexShrink: '0', boxSizing: 'border-box', minHeight: '100%',
+    overflow: 'hidden', alignItems: 'flex-end', alignContent: 'flex-end', flexWrap: 'wrap',
   },
-  '.cm-lineNumbers .cm-gutterElement': {
-    width: 'var(--thot-line-number-width, 16px)',
-    // flex-start keeps the line number aligned to the TOP of a wrapped row,
-    // not pushed onto the visual second line.
-    alignContent: 'flex-start',
-    // Override CodeMirror's default min-width: 20px which only fits 2 digits —
-    // 25px holds 3 digits without the column shifting at the 99→100 boundary.
-    minWidth: '25px',
-    // Zero out CodeMirror's base padding (0 3px 0 5px). With text-align: right
-    // active, the 8px of inline padding inside our 25px column was clipping the
-    // third digit and visually centering numbers. No padding → digits right-
-    // align cleanly inside the full 25px.
-    padding: '0',
-  },
-  '.cm-line': {
-    padding: '0 2px',
-  },
+  // flex-start keeps a wrapped row's number on its first visual line; 25px
+  // holds three digits without a shift at 99→100; zero padding stops the
+  // third digit clipping under text-align: right.
+  '.cm-lineNumbers .cm-gutterElement': { width: 'var(--thot-line-number-width, 16px)', alignContent: 'flex-start', minWidth: '25px', padding: '0' },
+  '.cm-line': { padding: '0 2px' },
   '.thot-url-link': { cursor: 'pointer' },
-}, { dark: true })
+})
 
-/**
- * Syntax highlighting styles
- *
- * CASCADE ORDER: LOW priority first → HIGH priority last.
- * When the Lezer inherit mechanism puts two CSS classes on one span,
- * the LATER CSS rule in the stylesheet wins. This ordering ensures
- * the desired priority hierarchy.
- *
- * Priority (highest wins):
- *   strikethrough → inlineCode → bold → italic → table →
- *   heading → list markers/content → blockquote → foreground
- */
-export const thotHighlightStyle = HighlightStyle.define([
-  // ╔══════════════════════════════════════════════════════════════╗
-  // ║  LOWEST PRIORITY — defined first, CSS rule appears earliest ║
-  // ╚══════════════════════════════════════════════════════════════╝
-
-  // ─── Base text fallback ───
-  { tag: tags.content, color: colors.fg, fontWeight: '500' },
-
-  // ─── Diff markers ───
-  { tag: tags.inserted, color: colors.diffAddition },
-  { tag: tags.deleted, color: colors.diffDeletion },
-  { tag: tags.changed, color: colors.diffChange },
-
-  // ─── Invalid / error tokens ───
-  { tag: tags.invalid, color: colors.codeInvalid },
-
-  // ─── Brackets and punctuation ───
-  { tag: tags.punctuation, color: colors.codePunctuation },
-  { tag: tags.separator, color: colors.codeSeparator },
-  { tag: tags.bracket, color: colors.codePunctuation },
-  { tag: tags.paren, color: colors.codeParen },
-  { tag: tags.squareBracket, color: colors.codeSquareBracket },
-  { tag: tags.brace, color: colors.codeBrace },
-  { tag: tags.angleBracket, color: colors.codeAngleBracket },
-
-  // ─── Code block: Names & Identifiers ───
-  { tag: tags.name, color: colors.codeVariable },
-  { tag: tags.variableName, color: colors.codeVariable },
-  { tag: tags.definition(tags.variableName), color: colors.codeVariableDef },
-  { tag: tags.function(tags.variableName), color: colors.codeFunction },
-  { tag: tags.local(tags.variableName), color: colors.codeLocal },
-  { tag: tags.constant(tags.variableName), color: colors.codeConstant },
-  { tag: tags.standard(tags.variableName), color: colors.codeStandard },
-  { tag: tags.propertyName, color: colors.codeProperty },
-  { tag: tags.definition(tags.propertyName), color: colors.codePropertyDef },
-  { tag: tags.function(tags.propertyName), color: colors.codeFunction },
-  { tag: tags.special(tags.propertyName), color: colors.codePrivateProperty },
-  { tag: tags.typeName, color: colors.codeType },
-  { tag: tags.definition(tags.typeName), color: colors.codeTypeDef },
-  { tag: tags.className, color: colors.codeClass },
-  { tag: tags.definition(tags.className), color: colors.codeClassDef },
-  { tag: tags.namespace, color: colors.codeNamespace },
-  { tag: tags.macroName, color: colors.codeMacro },
-  { tag: tags.labelName, color: colors.codeLabel },
-
-  // ─── Code block: Literals ───
-  { tag: tags.literal, color: colors.fg },
-  { tag: tags.string, color: colors.codeString },
-  { tag: tags.docString, color: colors.codeDocString },
-  { tag: tags.special(tags.string), color: colors.codeTemplateString },
-  { tag: tags.character, color: colors.emoji },
-  { tag: tags.number, color: colors.codeNumber },
-  { tag: tags.integer, color: colors.codeInteger },
-  { tag: tags.float, color: colors.codeFloat },
-  { tag: tags.bool, color: colors.codeBool },
-  { tag: tags.null, color: colors.codeNull },
-  { tag: tags.atom, color: colors.codeAtom },
-  { tag: tags.regexp, color: colors.codeRegexp },
-  { tag: tags.escape, color: colors.codeEscape },
-  { tag: tags.color, color: colors.codeColor },
-  { tag: tags.url, color: colors.codeUrl },
-  { tag: tags.unit, color: colors.codeUnit },
-
-  // ─── Code block: Keywords ───
-  { tag: tags.keyword, color: colors.codeKeyword },
-  { tag: tags.self, color: colors.codeSelf },
-  { tag: tags.controlKeyword, color: colors.codeControlKeyword },
-  { tag: tags.definitionKeyword, color: colors.codeDefinitionKeyword },
-  { tag: tags.moduleKeyword, color: colors.codeModuleKeyword },
-  { tag: tags.operatorKeyword, color: colors.codeOperatorKeyword },
-  { tag: tags.modifier, color: colors.codeModifier },
-
-  // ─── Code block: Operators ───
-  { tag: tags.operator, color: colors.codeOperator },
-  { tag: tags.derefOperator, color: colors.codeDeref },
-  { tag: tags.arithmeticOperator, color: colors.codeArithmeticOp },
-  { tag: tags.logicOperator, color: colors.codeLogicOp },
-  { tag: tags.bitwiseOperator, color: colors.codeBitwiseOp },
-  { tag: tags.compareOperator, color: colors.codeCompareOp },
-  { tag: tags.updateOperator, color: colors.codeUpdateOp },
-  { tag: tags.definitionOperator, color: colors.codeDefinitionOp },
-  { tag: tags.typeOperator, color: colors.codeTypeOp },
-  { tag: tags.controlOperator, color: colors.codeControlOp },
-
-  // ─── Code block: Comments ───
-  { tag: tags.lineComment, color: colors.codeLineComment, fontWeight: '100', fontStyle: 'italic' },
-  { tag: tags.blockComment, color: colors.codeBlockComment, fontWeight: '100', fontStyle: 'italic' },
-  { tag: tags.docComment, color: colors.codeDocComment, fontWeight: '100', fontStyle: 'italic' },
-
-  // ─── Code block: HTML/JSX ───
-  { tag: tags.tagName, color: colors.codeTagName },
-  { tag: tags.standard(tags.tagName), color: colors.codeStdTagName },
-  { tag: tags.attributeName, color: colors.codeAttributeName },
-  { tag: tags.attributeValue, color: colors.codeAttributeValue },
-
-  // ─── Code block: Meta ───
-  { tag: tags.meta, color: colors.codeMeta },
-  { tag: tags.annotation, color: colors.codeAnnotation },
-  { tag: tags.processingInstruction, color: colors.fencedCodeDelimiter },
-
-  // ─── Document metadata ───
-  { tag: tags.documentMeta, color: colors.frontmatter },
-
-  // ╔══════════════════════════════════════════════════════════════╗
-  // ║  MARKDOWN ELEMENTS — priority increases downward             ║
-  // ╚══════════════════════════════════════════════════════════════╝
-
-  // ─── Comments (markdown <!-- --> ) ───
-  { tag: tags.comment, color: colors.comment, fontWeight: '100', fontStyle: 'italic' },
-
-  // ─── Special content (superscript, subscript) ───
-  { tag: tags.special(tags.content), color: colors.superscript },
-
-  // ─── Links ───
-  { tag: tags.link, color: colors.linkText, fontWeight: '700' },
-  // URL must be AFTER link so it wins CSS cascade when Link/... inherit
-  // propagates tags.link to the URL node (both classes on same span)
-  { tag: tags.url, color: colors.linkUrl, class: 'thot-url-link' },
-
-  // ─── Content separator (horizontal rule) ───
-  { tag: tags.contentSeparator, color: colors.horizontalRule },
-
-  // ─── Blockquote ───
-  { tag: tags.quote, color: colors.blockquote, fontWeight: '100', fontStyle: 'italic' },
-
-  // ─── List content (custom tags) ───
-  { tag: orderedContentTag, color: colors.numberedContent },
-  { tag: bulletContentTag, color: colors.bulletContent },
-
-  // ─── List markers (custom tags) ───
-  { tag: orderedMarkTag, color: colors.numberedMarker, fontWeight: '700' },
-  { tag: bulletMarkTag, color: colors.bulletMarker, fontWeight: '700' },
-
-  // ─── Headings ───
-  { tag: tags.heading, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading1, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading2, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading3, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading4, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading5, color: colors.heading, fontWeight: '800' },
-  { tag: tags.heading6, color: colors.heading, fontWeight: '800' },
-
-  // ─── Table (custom tag) ───
-  { tag: tableTag, color: colors.table },
-
-  // ╔══════════════════════════════════════════════════════════════╗
-  // ║  HIGHEST PRIORITY — defined last, CSS rule wins cascade     ║
-  // ╚══════════════════════════════════════════════════════════════╝
-
-  // ─── Emphasis ───
-  { tag: tags.emphasis, color: colors.italic, fontWeight: '800', fontStyle: 'italic' },
-  { tag: tags.strong, color: colors.bold, fontWeight: '800' },
-
-  // ─── Inline code ───
-  { tag: tags.monospace, color: colors.inlineCode },
-
-  // ─── Strikethrough ───
-  { tag: tags.strikethrough, color: colors.strikethrough, textDecoration: 'line-through', fontWeight: '100' },
-])
-
-/**
- * Combined theme extension
- */
-export const thotTheme = [
-  thotEditorTheme,
-  syntaxHighlighting(thotHighlightStyle),
+// ── Embedded-language tokens ─────────────────────────────────────────────
+type Token = [Tag | Tag[], Hue | 'fg', object?]
+const thin = { fontWeight: '100', fontStyle: 'italic' }
+const tokens: Token[] = [
+  [[t.punctuation, t.separator, t.bracket, t.brace, t.name, t.variableName, t.local(t.variableName),
+    t.constant(t.variableName), t.standard(t.variableName), t.namespace, t.macroName, t.literal, t.regexp,
+    t.color, t.unit, t.operatorKeyword, t.modifier, t.derefOperator, t.annotation], 'fg'],
+  [t.paren, 'tangerine'], [t.squareBracket, 'sky'], [t.angleBracket, 'hotpink'],
+  [t.definition(t.variableName), 'yellow'],
+  [[t.function(t.variableName), t.function(t.propertyName)], 'lavender'],
+  [[t.propertyName, t.definition(t.propertyName), t.special(t.propertyName)], 'magenta'],
+  [[t.typeName, t.definition(t.typeName), t.className, t.definition(t.className)], 'orange'],
+  [t.labelName, 'lemon'],
+  [[t.string, t.docString, t.special(t.string), t.attributeValue], 'red'],
+  [t.character, 'peach'],
+  [[t.number, t.integer, t.float, t.bool, t.atom, t.url], 'cyan'],
+  [t.null, 'slate'], [t.escape, 'hotpink'],
+  [[t.keyword, t.self, t.controlKeyword, t.definitionKeyword, t.moduleKeyword, t.tagName, t.standard(t.tagName)], 'hotpink'],
+  [[t.operator, t.arithmeticOperator, t.logicOperator, t.bitwiseOperator, t.compareOperator, t.updateOperator,
+    t.definitionOperator, t.typeOperator, t.controlOperator], 'magenta'],
+  [[t.comment, t.lineComment, t.blockComment, t.docComment], 'slate', thin],
+  [t.attributeName, 'yellow'], [t.processingInstruction, 'indigo'], [t.documentMeta, 'purple'],
+  [t.inserted, 'green'], [t.deleted, 'error'], [t.changed, 'peach'], [t.invalid, 'error'],
 ]
+export const tokenStyle = HighlightStyle.define(
+  tokens.map(([tag, hue, extra]) => ({ tag, color: `var(--thot-${hue})`, ...extra })))
+
+/** Token colors for every language except markdown itself (highlighter.ts owns that). */
+export const tokenHighlighter: Highlighter = {
+  style: (tags) => tokenStyle.style(tags),
+  scope: (type) => type.prop(languageDataProp) !== md.language.data,
+}
+export const tokenHighlighting = [syntaxHighlighting(tokenHighlighter), EditorView.styleModule.of(tokenStyle.module!)]
+
+// ── Light / dark switching ───────────────────────────────────────────────
+const KEY = 'thot-theme'
+const system = window.matchMedia('(prefers-color-scheme: dark)')
+const darkCompartment = new Compartment()
+
+/** Explicit choice if the user made one, otherwise the OS setting. */
+export const currentTheme = (): ThemeName =>
+  (localStorage.getItem(KEY) as ThemeName | null) ?? (system.matches ? 'dark' : 'light')
+
+function paint(name: ThemeName) {
+  document.documentElement.dataset.theme = name
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', chrome[name].bg)
+}
+paint(currentTheme())
+
+export function themeExtension(view: () => EditorView | undefined) {
+  system.addEventListener('change', () => { if (!localStorage.getItem(KEY)) setTheme(view(), currentTheme(), false) })
+  return [editorTheme, darkCompartment.of(EditorView.darkTheme.of(currentTheme() === 'dark'))]
+}
+
+export function setTheme(view: EditorView | undefined, name: ThemeName, remember = true) {
+  if (remember) localStorage.setItem(KEY, name)
+  paint(name)
+  view?.dispatch({ effects: darkCompartment.reconfigure(EditorView.darkTheme.of(name === 'dark')) })
+}
+
+export const toggleTheme = (view: EditorView) => setTheme(view, currentTheme() === 'dark' ? 'light' : 'dark')

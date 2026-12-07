@@ -6,11 +6,11 @@
 
 ## Wave 1 — true IDE markdown experience (the imminent build)
 
-  - [ ] **Highlighting rebuild**: single tree-walk ViewPlugin + flat scope table (`src/scopes.ts` wired in), tree-nesting priority, BLEND/FULL semantics, colors single-sourced — fixes nested emphasis, checked-`[x]`, tight-list colors, frontmatter mis-tagging
+  - [x] **Highlighting rebuild**: single tree-walk ViewPlugin + flat scope table (`src/scopes.ts` wired in), tree-nesting priority, BLEND/FULL semantics, colors single-sourced — fixes nested emphasis, checked-`[x]`, tight-list colors, frontmatter mis-tagging
   - [ ] **Rule targeting system**: the human-describable rule model ("periods at end of sentences bright blue") — design session after `TARGETING_PRIOR_ART.md` research lands; prose-mode (B2: regex + lexicon) rides the same table
   - [ ] **textMateRules import**: consume Sean's VS Code JSON(C) (verbatim if possible — see research); his 45-rule config is the acceptance test
-  - [ ] **Light theme + theme toggle** (system-preference aware; dark stays first-class)
-  - [ ] **Save/export from production**: Save As kept; export HTML; print-to-PDF simple mode (as-the-editor-looks; clean-prose mode optional)
+  - [x] **Light theme + theme toggle** (system-preference aware; dark stays first-class)
+  - [x] **Save/export from production**: Save As kept; export HTML; print-to-PDF simple mode (as-the-editor-looks; clean-prose mode → settings panel); linked-file autosave (Chromium)
   - [ ] **Sticky heading stack** (spec locked, was v4.2.0 — the flagship parity feature)
   - [ ] **Word/char/token counter + status bar** (spec'd; token count via tokenizer WASM)
   - [ ] **IDE-parity picks from research** (choose from `research/1_DEEP/ide-feature-parity/`): outline/TOC pane, folding (headings/lists — pairs with the spec'd gutter collapse affordance), markdown-marker wrap-on-selection (`*`→`**` promotion), list auto-renumbering, table formatting, search/replace UI, checkbox click-toggling

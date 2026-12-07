@@ -3,7 +3,7 @@
 import { EditorView, ViewPlugin, ViewUpdate, Decoration, DecorationSet } from '@codemirror/view'
 import { RangeSetBuilder } from '@codemirror/state'
 
-function getIndentWidth(lineText: string): number {
+export function indentWidth(lineText: string): number {
   // Count leading whitespace
   let spaces = 0
   for (const ch of lineText) {
@@ -42,7 +42,7 @@ function buildDecorations(view: EditorView): DecorationSet {
   for (const { from, to } of view.visibleRanges) {
     for (let pos = from; pos <= to; ) {
       const line = view.state.doc.lineAt(pos)
-      const indentChars = getIndentWidth(line.text)
+      const indentChars = indentWidth(line.text)
 
       if (indentChars > 0) {
         builder.add(line.from, line.from, Decoration.line({
