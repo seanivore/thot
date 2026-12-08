@@ -4,6 +4,20 @@
 
 ---
 
+## Build 2 candidates (proposed 2026-12-08, v6.1.0) — one batch, through the full gate
+
+Intake ledger `thot-archive:intake/2026-12-08/LEDGER.md`; IDs cite its rows. Proposed, not yet planned.
+
+  - [ ] **Search panel** (`@codemirror/search`): Cmd/Ctrl-F today falls to browser find, which only sees drawn lines — RM-28, PU-08, PU-09, PU-38
+  - [ ] **Closing code fence types plain backticks** inside an open fenced block; opening fence keeps auto-close — RM-22..24
+  - [ ] **`~` pairs only on a selection or the second `~` of `~~`** — RM-25
+  - [ ] **Mid-line Tab inserts spaces to the next stop**; default 2, width setting, real-tab toggle — PU-10..12
+  - [ ] **Numbered-list color after a nested list** (verify on staging first) — PU-39
+  - [ ] **Save indicator + restart data-loss check** — PU-62..64
+  - [ ] **List quirk 2** (from Wave 1 above)
+  - [ ] **Settings panel v1, settings-up** (Frontend Design phase with Sean): scope colors with live example, marker rows unlocked (`userCustomizable`), theme incl. back-to-system, tab, spellcheck, autocorrect toggle (code-aware capitals, undo by ⌘Z/Delete, no well→we'll), default file-name pattern, heading sizes — RM-35..37, PU-11..17, PU-58..61, JB-40, JB-41, JB-49
+  - [ ] **Light palette pass** (Sean's eye) — v6.0.1 Decision 6
+
 ## Wave 1 — true IDE markdown experience (the imminent build)
 
   - [x] **Highlighting rebuild**: single tree-walk ViewPlugin + flat scope table (`src/scopes.ts` wired in), tree-nesting priority, BLEND/FULL semantics, colors single-sourced — fixes nested emphasis, checked-`[x]`, tight-list colors, frontmatter mis-tagging
